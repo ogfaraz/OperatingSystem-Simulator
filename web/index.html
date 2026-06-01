@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OS Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+/* ─── Reset & Variables ────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #0d1117;
+  --surface:  #161b22;
+  --surface2: #21262d;
+  --border:   #30363d;
+  --text:     #e6edf3;
+  --muted:    #7d8590;
+  --blue:     #58a6ff;
+  --green:    #3fb950;
+  --red:      #f85149;
+  --yellow:   #e3b341;
+  --purple:   #bc8cff;
+  --teal:     #39d353;
+  --orange:   #db6d28;
+  --font:     'JetBrains Mono', monospace;
+  --radius:   8px;
+  --glow-blue:   0 0 20px #58a6ff44;
+  --glow-green:  0 0 20px #3fb95044;
+  --glow-red:    0 0 20px #f8514944;
+  --glow-purple: 0 0 20px #bc8cff44;
+}
+
+html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.5; }
+
+/* ─── Setup Screen ─────────────────────────────────────────────────────── */
+#setup-screen {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; position: relative; overflow: hidden;
+  background: var(--bg);
+}
+.setup-orb { position: absolute; border-radius: 50%; filter: blur(80px); pointer-events: none; }
+.setup-orb.orb1 { width: 500px; height: 500px; background: var(--blue);   top: -150px; left: -100px; opacity: .12; animation: orbFloat1 12s ease-in-out infinite; }
+.setup-orb.orb2 { width: 400px; height: 400px; background: var(--purple); bottom: -100px; right: -80px;  opacity: .12; animation: orbFloat2 15s ease-in-out infinite; }
+.setup-orb.orb3 { width: 280px; height: 280px; background: var(--green);  top: 50%; left: 50%; transform: translate(-50%,-50%); opacity: .07; animation: orbFloat3 10s ease-in-out infinite; }
+@keyframes orbFloat1 { 0%,100%{transform:translate(0,0)} 33%{transform:translate(40px,30px)} 66%{transform:translate(-20px,50px)} }
+@keyframes orbFloat2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-60px,-40px)} }
+@keyframes orbFloat3 { 0%,100%{transform:translate(-50%,-50%)} 50%{transform:translate(-50%,-57%)} }
+@keyframes cardIn { from{opacity:0;transform:translateY(20px) scale(.97)} to{opacity:1;transform:translateY(0) scale(1)} }
+
+.setup-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 44px 52px; width: 440px;
+  box-shadow: 0 32px 80px #00000099, 0 0 0 1px #ffffff08;
+  position: relative; z-index: 1;
+  animation: cardIn .5s cubic-bezier(.34,1.56,.64,1) forwards;
+}
+.setup-logo { text-align: center; margin-bottom: 32px; }
+.setup-logo-icon { font-size: 36px; display: block; margin-bottom: 8px; animation: iconGlow 3s ease-in-out infinite; }
+@keyframes iconGlow { 0%,100%{filter:drop-shadow(0 0 8px #58a6ff88)} 50%{filter:drop-shadow(0 0 22px #bc8cff88)} }
+.setup-logo h1 {
+  font-size: 22px; font-weight: 700; letter-spacing: 3px;
+  background: linear-gradient(90deg, var(--blue) 0%, var(--purple) 50%, var(--blue) 100%);
+  background-size: 200%; -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  animation: gradMove 4s linear infinite;
+}
+@keyframes gradMove { from{background-position:0%} to{background-position:200%} }
+.setup-logo p { color: var(--muted); font-size: 11px; margin-top: 6px; letter-spacing: 1px; }
+
+.field { margin-bottom: 20px; }
+.field label { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1.2px; }
+.field input {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); font-family: var(--font); font-size: 15px;
+  padding: 11px 14px; border-radius: var(--radius); outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.field input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #58a6ff1a; }
+.hint { font-size: 10px; color: var(--muted); margin-top: 5px; }
+
+.btn-primary {
+  width: 100%; padding: 13px; margin-top: 8px;
+  background: linear-gradient(135deg, #1a5fce, #7c3aed);
+  color: #fff; font-family: var(--font); font-size: 14px; font-weight: 600;
+  border: none; border-radius: var(--radius); cursor: pointer; letter-spacing: 1.5px;
+  position: relative; overflow: hidden; transition: box-shadow .2s, transform .1s;
+}
+.btn-primary::after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent,#ffffff1a,transparent); transform:translateX(-100%); transition:transform .4s; }
+.btn-primary:hover { box-shadow: 0 4px 24px #58a6ff44; }
+.btn-primary:hover::after { transform: translateX(100%); }
+.btn-primary:active { transform: scale(.98); }
+
+/* ─── Main App ─────────────────────────────────────────────────────────── */
+#app { display: none; flex-direction: column; height: 100vh; overflow: hidden; }
+
+/* Header */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 20px; background: var(--surface);
+  border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.header-left { display: flex; align-items: center; gap: 16px; }
+.header-title {
+  font-size: 13px; font-weight: 700; letter-spacing: 2px;
+  background: linear-gradient(90deg, var(--blue), var(--purple));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.header-config { font-size: 11px; color: var(--muted); }
+.header-config span { color: var(--blue); }
+.btn-reset {
+  padding: 5px 14px; background: transparent; border: 1px solid var(--border);
+  color: var(--muted); font-family: var(--font); font-size: 12px; border-radius: 6px;
+  cursor: pointer; transition: border-color .2s, color .2s;
+}
+.btn-reset:hover { border-color: var(--red); color: var(--red); }
+
+/* Stats Bar */
+#stats-bar {
+  display: flex; flex-shrink: 0;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.stat-pill {
+  flex: 1; display: flex; align-items: center; gap: 10px;
+  padding: 7px 16px; border-right: 1px solid var(--border); transition: background .2s;
+}
+.stat-pill:last-child { border-right: none; }
+.stat-pill:hover { background: var(--surface2); }
+.stat-icon { font-size: 14px; opacity: .7; }
+.stat-value { font-size: 16px; font-weight: 700; color: var(--blue); line-height: 1.1; }
+.stat-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 1px; }
+
+/* Body layout */
+.body-layout {
+  display: flex; flex: 1; overflow: hidden;
+}
+
+/* ─── Controls sidebar ─────────────────────────────────────────────────── */
+#controls {
+  width: 220px; flex-shrink: 0; overflow-y: auto;
+  background: var(--surface); border-right: 1px solid var(--border);
+  padding: 16px 12px;
+}
+.ctrl-section { margin-bottom: 20px; }
+.ctrl-title {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 1.5px; color: var(--muted); margin-bottom: 10px;
+  padding-bottom: 6px; border-bottom: 1px solid var(--border);
+}
+.ctrl-btn {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; padding: 8px 10px; margin-bottom: 6px;
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); font-family: var(--font); font-size: 12px;
+  border-radius: 6px; cursor: pointer; transition: background .15s, border-color .15s, box-shadow .15s;
+}
+.ctrl-btn:hover { background: #2d333b; border-color: var(--blue); }
+.ctrl-btn:active { transform: scale(.98); }
+.ctrl-btn.green:hover  { border-color: var(--green);  box-shadow: var(--glow-green);  }
+.ctrl-btn.red:hover    { border-color: var(--red);    box-shadow: var(--glow-red);    }
+.ctrl-btn.yellow:hover { border-color: var(--yellow); }
+.ctrl-btn.purple:hover { border-color: var(--purple); box-shadow: var(--glow-purple); }
+kbd {
+  background: var(--bg); border: 1px solid var(--border); border-bottom-width: 2px;
+  border-radius: 4px; padding: 1px 5px; font-size: 10px;
+  color: var(--muted); font-family: var(--font); flex-shrink: 0;
+}
+
+.ctrl-input {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); font-family: var(--font); font-size: 12px;
+  padding: 7px 10px; border-radius: 6px; outline: none; margin-bottom: 6px;
+  transition: border-color .2s;
+}
+.ctrl-input:focus { border-color: var(--blue); }
+.ctrl-hint { font-size: 10px; color: var(--muted); margin-top: 6px; line-height: 1.7; }
+
+/* ─── Visualization ────────────────────────────────────────────────────── */
+#visualization {
+  flex: 1; overflow-y: auto; padding: 16px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+
+.vis-row { display: flex; gap: 14px; flex-wrap: wrap; }
+
+.vis-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 16px;
+  transition: border-color .3s, box-shadow .3s;
+}
+.vis-card-title {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 1.5px; color: var(--muted); margin-bottom: 12px;
+}
+
+/* CPU Card */
+#cpu-card {
+  width: 170px; flex-shrink: 0;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+}
+#cpu-card.active { border-color: var(--blue); box-shadow: var(--glow-blue); }
+.cpu-ring-wrap { position: relative; width: 88px; height: 88px; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; }
+.cpu-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; opacity: 0; transition: opacity .4s; }
+.cpu-ring.spinning { opacity: 1; animation: ringRotate 1.8s linear infinite; }
+@keyframes ringRotate { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+.cpu-chip {
+  width: 72px; height: 72px; border-radius: 12px;
+  background: var(--surface2); border: 2px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: 700; transition: all .3s;
+  position: relative; z-index: 1;
+}
+.cpu-chip.running { animation: chipPulse 2s ease-in-out infinite; }
+@keyframes chipPulse { 0%,100%{filter:brightness(1)} 50%{filter:brightness(1.3)} }
+.cpu-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+.cpu-label.active { animation: lblPulse 2s ease-in-out infinite; }
+@keyframes lblPulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+/* Ready Queue Card */
+#ready-queue-card { flex: 1; min-width: 220px; }
+.queue-track {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 52px; flex-wrap: wrap;
+}
+.queue-empty { color: var(--muted); font-size: 12px; font-style: italic; }
+
+/* Process Badge */
+.p-badge {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 42px; height: 42px; border-radius: 10px;
+  font-size: 11px; font-weight: 700; border: 2px solid;
+  flex-shrink: 0; transition: transform .15s, box-shadow .2s;
+}
+.p-badge:hover { transform: scale(1.1); }
+.p-badge .pos { font-size: 8px; opacity: .55; font-weight: 400; }
+.queue-arrow { color: var(--muted); font-size: 16px; opacity: .5; }
+
+/* Memory Card */
+#memory-card { width: 100%; }
+.mem-header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.mem-usage-bar { height: 3px; background: var(--surface2); border-radius: 2px; overflow: hidden; margin-bottom: 10px; }
+.mem-usage-fill { height: 100%; border-radius: 2px; transition: width .4s, background .4s; }
+.memory-grid {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  min-height: 52px;
+}
+.mem-frame {
+  width: 92px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface2);
+  padding: 8px 10px; font-size: 10px; transition: border-color .3s, opacity .3s, transform .2s;
+}
+.mem-frame:hover { transform: translateY(-2px); }
+.mem-frame.lru { border-style: dashed; }
+.mem-frame.mru { border-style: solid; }
+.mem-frame-tag { font-size: 8px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; padding: 1px 4px; border-radius: 3px; display: inline-block; height: 14px; }
+.mem-frame-tag.lru-tag { background: #ffffff0d; color: var(--muted); }
+.mem-frame-tag.mru-tag { background: #3fb95022; color: var(--green); }
+.mem-frame-num  { color: var(--muted); font-size: 9px; margin-bottom: 3px; }
+.mem-frame-info { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+.mem-frame-page { color: var(--muted); font-size: 9px; }
+.mem-empty      { color: var(--muted); font-style: italic; font-size: 12px; align-self: center; }
+
+/* Process State Machine */
+#process-states-card { width: 100%; }
+.psm-grid { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; align-items: flex-start; }
+.psm-row {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 10px; transition: border-color .3s;
+}
+.psm-row.state-running  { border-color: var(--green);  background: #3fb95010; }
+.psm-row.state-ready    { border-color: var(--blue);   background: #58a6ff0c; }
+.psm-row.state-waiting  { border-color: var(--yellow); background: #e3b34110; }
+.psm-pid { font-weight: 700; font-size: 13px; }
+.psm-state {
+  font-size: 9px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+  padding: 2px 6px; border-radius: 4px;
+}
+.psm-state.running  { background: #3fb95033; color: var(--green); animation: statePulse 1.8s ease-in-out infinite; }
+.psm-state.ready    { background: #58a6ff22; color: var(--blue); }
+.psm-state.waiting  { background: #e3b34122; color: var(--yellow); }
+@keyframes statePulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+.psm-detail { font-size: 9px; color: var(--muted); }
+.psm-empty  { color: var(--muted); font-style: italic; font-size: 12px; }
+
+/* Deadlock Warning */
+#deadlock-banner {
+  display: none; align-items: center; gap: 10px;
+  background: #f8514914; border: 1px solid var(--red);
+  border-radius: var(--radius); padding: 8px 14px; margin-top: 8px;
+  font-size: 12px; color: var(--red); font-weight: 600;
+  animation: deadlockPulse 1.5s ease-in-out infinite;
+}
+#deadlock-banner.show { display: flex; }
+@keyframes deadlockPulse { 0%,100%{opacity:1} 50%{opacity:.65} }
+
+/* Context switch counter pill */
+.ctx-pill {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 10px; color: var(--muted); margin-left: auto;
+}
+.ctx-count { color: var(--blue); font-weight: 700; font-size: 13px; }
+
+/* Disk Cards */
+#disks-row { flex-wrap: wrap; }
+.disk-card { min-width: 170px; flex: 1; }
+.disk-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.disk-spinner {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--border); border-top-color: var(--yellow);
+  display: none; animation: dskSpin .8s linear infinite;
+}
+.disk-spinner.active { display: block; }
+@keyframes dskSpin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+.disk-current {
+  border-radius: 6px; padding: 8px 10px;
+  background: var(--surface2); border: 1px solid var(--border);
+  margin-bottom: 8px; font-size: 11px; transition: border-color .3s;
+}
+.disk-current.busy { border-color: var(--yellow); background: #e3b34108; }
+.disk-current-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+.disk-current-info  { font-weight: 700; font-size: 13px; }
+.disk-current-file  { color: var(--muted); font-size: 10px; margin-top: 2px; }
+.disk-queue-label   { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+.disk-queue-item    { font-size: 10px; padding: 3px 0; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 6px; }
+.disk-queue-item:last-child { border-bottom: none; }
+.disk-idle          { color: var(--muted); font-style: italic; font-size: 11px; }
+.disk-pos           { color: var(--muted); font-size: 9px; }
+
+/* ─── Log Panel ────────────────────────────────────────────────────────── */
+#log-panel {
+  height: 160px; flex-shrink: 0; overflow-y: auto;
+  background: var(--surface); border-top: 1px solid var(--border);
+  padding: 8px 16px;
+  font-size: 11px; font-family: var(--font);
+}
+.log-header {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 1.5px; color: var(--muted); margin-bottom: 6px;
+  position: sticky; top: 0; background: var(--surface); padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.log-entry { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px solid #ffffff06; align-items: baseline; }
+.log-time  { color: var(--muted); flex-shrink: 0; font-size: 10px; }
+.log-msg   { color: var(--text); }
+.log-msg.info    { color: #79c0ff; }
+.log-msg.success { color: var(--green); }
+.log-msg.warn    { color: var(--yellow); }
+.log-msg.error   { color: var(--red); }
+
+/* ─── Toast ────────────────────────────────────────────────────────────── */
+#toast {
+  position: fixed; bottom: 20px; right: 20px;
+  background: var(--surface); border: 1px solid var(--red);
+  color: var(--red); padding: 10px 16px; border-radius: var(--radius);
+  font-size: 12px; max-width: 340px;
+  transform: translateY(80px); opacity: 0;
+  transition: transform .3s, opacity .3s; z-index: 99;
+  box-shadow: 0 8px 24px #f8514922;
+}
+#toast.show { transform: translateY(0); opacity: 1; }
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* Legend */
+.legend-item { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); margin-bottom: 6px; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<!-- ── Setup Screen ─────────────────────────────────────────────────────── -->
+<div id="setup-screen">
+  <div class="setup-orb orb1"></div>
+  <div class="setup-orb orb2"></div>
+  <div class="setup-orb orb3"></div>
+  <div class="setup-card">
+    <div class="setup-logo">
+      <span class="setup-logo-icon">⚙</span>
+      <h1>OS SIMULATOR</h1>
+      <p>CPU Scheduling · Memory Management · Disk I/O</p>
+    </div>
+    <div class="field">
+      <label>Number of Hard Disks</label>
+      <input id="cfg-disks" type="number" min="1" max="8" value="2" />
+      <div class="hint">Each disk has its own FCFS I/O queue</div>
+    </div>
+    <div class="field">
+      <label>RAM Size (bytes)</label>
+      <input id="cfg-ram" type="number" min="10" value="400" />
+      <div class="hint">Must be a multiple of page size</div>
+    </div>
+    <div class="field">
+      <label>Page Size (bytes)</label>
+      <input id="cfg-page" type="number" min="1" value="100" />
+      <div class="hint">Total frames = RAM ÷ page size</div>
+    </div>
+    <button class="btn-primary" onclick="initSystem()">▶ Initialize System</button>
+    <div id="setup-error" style="color:var(--red);font-size:11px;margin-top:10px;text-align:center;"></div>
+  </div>
+</div>
+
+<!-- ── Main App ─────────────────────────────────────────────────────────── -->
+<div id="app">
+
+  <!-- Header -->
+  <header>
+    <div class="header-left">
+      <div class="header-title">⚙ OS SIMULATOR</div>
+      <div class="header-config" id="header-config"></div>
+    </div>
+    <button class="btn-reset" onclick="resetSystem()">↺ Reset</button>
+  </header>
+
+  <!-- Stats Bar -->
+  <div id="stats-bar">
+    <div class="stat-pill"><span class="stat-icon">🧵</span><div><div class="stat-value" id="stat-procs">0</div><div class="stat-label">Processes</div></div></div>
+    <div class="stat-pill"><span class="stat-icon">⚡</span><div><div class="stat-value" id="stat-faults" style="color:var(--yellow)">0</div><div class="stat-label">Page Faults</div></div></div>
+    <div class="stat-pill"><span class="stat-icon">💾</span><div><div class="stat-value" id="stat-diskops" style="color:var(--purple)">0</div><div class="stat-label">Disk Requests</div></div></div>
+    <div class="stat-pill"><span class="stat-icon">📊</span><div><div class="stat-value" id="stat-mem-pct" style="color:var(--green)">0%</div><div class="stat-label">RAM Used</div></div></div>
+  </div>
+
+  <div class="body-layout">
+
+    <!-- Controls Sidebar -->
+    <aside id="controls">
+
+      <div class="ctrl-section">
+        <div class="ctrl-title">Process Scheduling</div>
+        <button class="ctrl-btn green" onclick="doNewProcess()"><span>+ New Process</span><kbd>N</kbd></button>
+        <button class="ctrl-btn yellow" onclick="doTimerInterrupt()"><span>⏱ Timer Interrupt</span><kbd>T</kbd></button>
+        <button class="ctrl-btn red" onclick="doSimExit()"><span>✕ Exit Process</span><kbd>X</kbd></button>
+        <div class="ctrl-hint">Round-Robin: each process gets a time slice, then rotates.</div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-title">Disk I/O (FCFS)</div>
+        <input class="ctrl-input" id="disk-num" type="number" min="0" value="0" placeholder="Disk #" />
+        <input class="ctrl-input" id="disk-file" type="text" value="file.txt" placeholder="File name" />
+        <button class="ctrl-btn purple" onclick="doDiskRead()"><span>💾 Disk Read Request</span><kbd>D</kbd></button>
+        <input class="ctrl-input" id="disk-done-num" type="number" min="0" value="0" placeholder="Disk #" />
+        <button class="ctrl-btn green" onclick="doDiskDone()"><span>✓ Disk Job Complete</span><kbd>C</kbd></button>
+        <div class="ctrl-hint">Process leaves CPU and waits for disk. First-Come-First-Served.</div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-title">Memory (LRU)</div>
+        <input class="ctrl-input" id="mem-addr" type="number" min="0" value="0" placeholder="Address" />
+        <button class="ctrl-btn blue" onclick="doAccessMem()" style="color:var(--blue)"><span>📄 Access Memory</span><kbd>M</kbd></button>
+        <div class="ctrl-hint">Page hit: updates LRU order.<br/>Page fault: evicts oldest page if full.</div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="ctrl-title">Legend</div>
+        <div style="font-size:10px;line-height:2">
+          <div class="legend-item"><span class="legend-dot" style="background:var(--blue)"></span>CPU Running</div>
+          <div class="legend-item"><span class="legend-dot" style="background:var(--green)"></span>Ready / Done</div>
+          <div class="legend-item"><span class="legend-dot" style="background:var(--yellow)"></span>Disk I/O</div>
+          <div class="legend-item"><span class="legend-dot" style="background:var(--muted)"></span>Memory (LRU→MRU)</div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- Visualization -->
+    <div id="visualization">
+
+      <!-- Row 1: CPU + Ready Queue -->
+      <div class="vis-row">
+
+        <div class="vis-card" id="cpu-card">
+          <div class="vis-card-title">CPU</div>
+          <div class="cpu-ring-wrap">
+            <div class="cpu-ring" id="cpu-ring"></div>
+            <div class="cpu-chip" id="cpu-chip">—</div>
+          </div>
+          <div class="cpu-label" id="cpu-label">IDLE</div>
+        </div>
+
+        <div class="vis-card" id="ready-queue-card" style="flex:1">
+          <div class="vis-card-title">Ready Queue  <span style="color:var(--muted);font-size:9px">(front → back)</span></div>
+          <div class="queue-track" id="ready-queue-track">
+            <span class="queue-empty">— empty —</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Row 2: Memory -->
+      <div class="vis-card" id="memory-card">
+        <div class="mem-header-row">
+          <div class="vis-card-title" style="margin-bottom:0">
+            Memory Frames
+            <span style="color:var(--muted);font-size:9px">(LRU ← → MRU)</span>
+          </div>
+          <span id="mem-usage-label" style="font-size:10px;color:var(--muted)"></span>
+        </div>
+        <div class="mem-usage-bar"><div class="mem-usage-fill" id="mem-usage-fill"></div></div>
+        <div class="memory-grid" id="memory-grid">
+          <span class="mem-empty">No pages loaded</span>
+        </div>
+      </div>
+
+      <!-- Row 3: Process State Machine -->
+      <div class="vis-card" id="process-states-card">
+        <div class="vis-card-title" style="display:flex;align-items:center">
+          Process State Machine
+          <span style="color:var(--muted);font-size:9px;margin-left:6px">(5-State Model)</span>
+          <div class="ctx-pill"><span>Context Switches</span><span class="ctx-count" id="ctx-count">0</span></div>
+        </div>
+        <div class="psm-grid" id="psm-grid">
+          <span class="psm-empty">No processes yet</span>
+        </div>
+        <div id="deadlock-banner">⚠ DEADLOCK DETECTED — all processes are blocked waiting for I/O. No progress possible.</div>
+      </div>
+
+      <!-- Row 4: Disks -->
+      <div class="vis-row" id="disks-row"></div>
+
+    </div>
+  </div>
+
+  <!-- Log Panel -->
+  <div id="log-panel">
+    <div class="log-header">⬡ Event Log</div>
+    <div id="log-entries"></div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- ── JavaScript ────────────────────────────────────────────────────────── -->
+<script>
+'use strict';
+
+// ══════════════════════════════════════════════════════════════════════════════
+// SimOS — JavaScript port of the C++ simulator
+// ══════════════════════════════════════════════════════════════════════════════
+class SimOS {
+  constructor(numDisks, ram, pageSize) {
+    this.numDisks  = parseInt(numDisks);
+    this.ram       = parseInt(ram);
+    this.pageSize  = parseInt(pageSize);
+    this.totalFrames = Math.floor(this.ram / this.pageSize);
+
+    this.pidCounter  = 1;
+    this.nextFrame   = 0;
+    this.cpuPID      = 0;           // 0 = CPU idle
+    this.readyQueue  = [];          // array of PIDs
+    this.memory      = [];          // [{pageNumber, frameNumber, PID}]
+    this.disks       = Array.from({ length: this.numDisks }, () => ({
+      current: { PID: 0, fileName: '' },
+      queue:   []
+    }));
+    this.eventLog     = [];
+    this.stats        = { processes: 0, pageFaults: 0, diskOps: 0, contextSwitches: 0 };
+    this.processMap   = new Map(); // pid → { state: 'ready'|'running'|'waiting', disk: -1|N }
+  }
+
+  _log(msg, type = 'info') {
+    const now = new Date();
+    const t   = now.toLocaleTimeString('en-US', { hour12: false });
+    this.eventLog.unshift({ time: t, msg, type });
+    if (this.eventLog.length > 200) this.eventLog.pop();
+  }
+
+  _scheduleNext() {
+    if (this.cpuPID === 0 && this.readyQueue.length > 0) {
+      this.cpuPID = this.readyQueue.shift();
+      this.processMap.set(this.cpuPID, { state: 'running', disk: -1 });
+      this.stats.contextSwitches++;
+      this._log(`  ↳ Process ${this.cpuPID} moves from ready queue → CPU`, 'success');
+    }
+  }
+
+  // ── Round-Robin ─────────────────────────────────────────────────────────
+
+  newProcess() {
+    const pid = this.pidCounter++;
+    this.stats.processes++;
+    if (this.cpuPID === 0) {
+      this.cpuPID = pid;
+      this.processMap.set(pid, { state: 'running', disk: -1 });
+      this.stats.contextSwitches++;
+      this._log(`✦ Process ${pid} created → CPU (was idle)`, 'success');
+    } else {
+      this.readyQueue.push(pid);
+      this.processMap.set(pid, { state: 'ready', disk: -1 });
+      this._log(`✦ Process ${pid} created → ready queue (position ${this.readyQueue.length})`, 'info');
+    }
+  }
+
+  timerInterrupt() {
+    if (this.cpuPID === 0) throw new Error('CPU is idle — nothing to interrupt');
+    if (this.readyQueue.length === 0) {
+      this._log(`⏱ Timer interrupt: Process ${this.cpuPID} continues (ready queue empty)`, 'warn');
+      return;
+    }
+    const prev = this.cpuPID;
+    this.readyQueue.push(this.cpuPID);
+    this.processMap.set(prev, { state: 'ready', disk: -1 });
+    this.cpuPID = this.readyQueue.shift();
+    this.processMap.set(this.cpuPID, { state: 'running', disk: -1 });
+    this.stats.contextSwitches++;
+    this._log(`⏱ Timer interrupt: P${prev} → ready queue | P${this.cpuPID} → CPU`, 'warn');
+  }
+
+  simExit() {
+    if (this.cpuPID === 0) throw new Error('CPU is idle — no process to exit');
+    const pid    = this.cpuPID;
+    const before = this.memory.length;
+    this.memory  = this.memory.filter(m => m.PID !== pid);
+    const freed  = before - this.memory.length;
+    this.processMap.delete(pid);
+    this.cpuPID  = 0;
+    this._scheduleNext();
+    this._log(`✕ Process ${pid} exited — freed ${freed} page(s)`, 'error');
+  }
+
+  // ── FCFS Disk I/O ────────────────────────────────────────────────────────
+
+  diskReadRequest(diskNum, fileName) {
+    diskNum = parseInt(diskNum);
+    if (this.cpuPID === 0) throw new Error('CPU is idle — no process to send to disk');
+    if (diskNum < 0 || diskNum >= this.numDisks) throw new Error('Invalid disk number: ' + diskNum);
+
+    const pid  = this.cpuPID;
+    const disk = this.disks[diskNum];
+
+    if (disk.current.PID === 0) {
+      disk.current = { PID: pid, fileName };
+      this._log(`💾 Process ${pid} → Disk ${diskNum} now reading "${fileName}"`, 'info');
+    } else {
+      disk.queue.push({ PID: pid, fileName });
+      this._log(`💾 Process ${pid} → Disk ${diskNum} I/O queue (reading "${fileName}")`, 'info');
+    }
+
+    this.processMap.set(pid, { state: 'waiting', disk: diskNum });
+    this.stats.diskOps++;
+    this.cpuPID = 0;
+    this._scheduleNext();
+  }
+
+  diskJobCompleted(diskNum) {
+    diskNum = parseInt(diskNum);
+    if (diskNum < 0 || diskNum >= this.numDisks) throw new Error('Invalid disk number: ' + diskNum);
+    const disk = this.disks[diskNum];
+    if (disk.current.PID === 0) throw new Error(`Disk ${diskNum} is already idle`);
+
+    const pid        = disk.current.PID;
+    const fileName   = disk.current.fileName;
+    disk.current     = disk.queue.length > 0 ? disk.queue.shift() : { PID: 0, fileName: '' };
+    this.readyQueue.push(pid);
+    this.processMap.set(pid, { state: 'ready', disk: -1 });
+    this._log(`✓ Disk ${diskNum} done for P${pid} ("${fileName}") → ready queue`, 'success');
+    if (disk.current.PID !== 0)
+      this._log(`  ↳ Disk ${diskNum} starts next job: P${disk.current.PID} "${disk.current.fileName}"`, 'info');
+
+    if (this.cpuPID === 0) this._scheduleNext();
+  }
+
+  // ── LRU Paging ───────────────────────────────────────────────────────────
+
+  accessMemory(address) {
+    address = parseInt(address);
+    if (this.cpuPID === 0) throw new Error('CPU is idle — no process to access memory');
+    const pageNum = Math.floor(address / this.pageSize);
+    const pid     = this.cpuPID;
+    const idx     = this.memory.findIndex(m => m.pageNumber === pageNum && m.PID === pid);
+
+    if (idx !== -1) {
+      // Page hit — move to MRU end
+      const [item] = this.memory.splice(idx, 1);
+      this.memory.push(item);
+      this._log(`📄 P${pid} addr ${address} → page ${pageNum} HIT — LRU order updated`, 'success');
+    } else {
+      // Page fault — load (evict LRU if full)
+      if (this.memory.length >= this.totalFrames) {
+        const evicted = this.memory.shift();
+        this._log(`⚠ RAM full — evicted P${evicted.PID}:pg${evicted.pageNumber} (LRU)`, 'warn');
+      }
+      const frame = this.nextFrame++;
+      this.memory.push({ pageNumber: pageNum, frameNumber: frame, PID: pid });
+      this.stats.pageFaults++;
+      this._log(`📄 P${pid} addr ${address} → page ${pageNum} FAULT — loaded into frame ${frame}`, 'info');
+    }
+  }
+
+  // ── State ────────────────────────────────────────────────────────────────
+  getState() {
+    return {
+      cpu:        this.cpuPID,
+      readyQueue: [...this.readyQueue],
+      memory:     [...this.memory],
+      disks:      this.disks.map((d, i) => ({
+        id:      i,
+        current: { ...d.current },
+        queue:   [...d.queue]
+      })),
+      log:    this.eventLog,
+      stats:  { ...this.stats },
+      processStates: [...this.processMap.entries()].map(([pid, info]) => ({ pid, state: info.state, disk: info.disk })),
+      deadlock: this.processMap.size > 0 && [...this.processMap.values()].every(p => p.state === 'waiting'),
+      config: {
+        numDisks:    this.numDisks,
+        ram:         this.ram,
+        pageSize:    this.pageSize,
+        totalFrames: this.totalFrames
+      }
+    };
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// UI
+// ══════════════════════════════════════════════════════════════════════════════
+let sim = null;
+
+// Process colours — rotates through 8 distinct colours
+const PROC_COLORS = [
+  { bg: '#1c3a5e', border: '#58a6ff', text: '#58a6ff' },
+  { bg: '#1a3a2a', border: '#3fb950', text: '#3fb950' },
+  { bg: '#3d2a1a', border: '#e3b341', text: '#e3b341' },
+  { bg: '#2e1a3d', border: '#bc8cff', text: '#bc8cff' },
+  { bg: '#3d1a1f', border: '#f85149', text: '#f85149' },
+  { bg: '#1a3d3d', border: '#39d353', text: '#39d353' },
+  { bg: '#3d2a1a', border: '#db6d28', text: '#db6d28' },
+  { bg: '#2a1a3d', border: '#a371f7', text: '#a371f7' },
+];
+const pidColorCache = {};
+function getColor(pid) {
+  if (!pidColorCache[pid])
+    pidColorCache[pid] = PROC_COLORS[(pid - 1) % PROC_COLORS.length];
+  return pidColorCache[pid];
+}
+
+function badge(pid, pos) {
+  const c = getColor(pid);
+  const posHtml = pos !== undefined ? `<span class="pos">#${pos}</span>` : '';
+  return `<div class="p-badge" title="Process ${pid}"
+    style="background:${c.bg};border-color:${c.border};color:${c.text}">
+    P${pid}${posHtml}</div>`;
+}
+
+// ── Init / Reset ─────────────────────────────────────────────────────────────
+
+function initSystem() {
+  const disks    = parseInt(document.getElementById('cfg-disks').value);
+  const ram      = parseInt(document.getElementById('cfg-ram').value);
+  const pageSize = parseInt(document.getElementById('cfg-page').value);
+
+  const errEl = document.getElementById('setup-error');
+  if (isNaN(disks) || disks < 1)  { errEl.textContent = 'Need at least 1 disk.'; return; }
+  if (isNaN(ram) || ram < pageSize) { errEl.textContent = 'RAM must be ≥ page size.'; return; }
+  if (isNaN(pageSize) || pageSize < 1) { errEl.textContent = 'Page size must be ≥ 1.'; return; }
+  if (ram % pageSize !== 0)        { errEl.textContent = `RAM (${ram}) must be a multiple of page size (${pageSize}).`; return; }
+
+  sim = new SimOS(disks, ram, pageSize);
+  sim._log(`🚀 System initialized — ${disks} disk(s), ${ram}B RAM, ${pageSize}B pages, ${ram/pageSize} frames`, 'info');
+
+  // Build disk controls based on number of disks
+  document.getElementById('disk-num').max      = disks - 1;
+  document.getElementById('disk-done-num').max = disks - 1;
+
+  document.getElementById('setup-screen').style.display = 'none';
+  const app = document.getElementById('app');
+  app.style.display = 'flex';
+
+  document.getElementById('header-config').innerHTML =
+    `<span>${disks}</span> disk(s) · <span>${ram}</span>B RAM · page <span>${pageSize}</span>B · <span>${ram/pageSize}</span> frames`;
+
+  renderState();
+}
+
+function resetSystem() {
+  if (!confirm('Reset the simulator? All state will be lost.')) return;
+  sim = null;
+  Object.keys(pidColorCache).forEach(k => delete pidColorCache[k]);
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('setup-screen').style.display = 'flex';
+  document.getElementById('setup-error').textContent = '';
+  document.getElementById('log-entries').innerHTML = '';
+}
+
+// ── Actions ───────────────────────────────────────────────────────────────────
+
+function doAction(fn) {
+  try { fn(); renderState(); }
+  catch (e) { showToast(e.message); }
+}
+
+function doNewProcess()    { doAction(() => sim.newProcess()); }
+function doTimerInterrupt(){ doAction(() => sim.timerInterrupt()); }
+function doSimExit()       { doAction(() => sim.simExit()); }
+
+function doDiskRead() {
+  doAction(() => {
+    const dn = document.getElementById('disk-num').value;
+    const fn = document.getElementById('disk-file').value.trim() || 'file.txt';
+    sim.diskReadRequest(dn, fn);
+  });
+}
+function doDiskDone() {
+  doAction(() => {
+    const dn = document.getElementById('disk-done-num').value;
+    sim.diskJobCompleted(dn);
+  });
+}
+function doAccessMem() {
+  doAction(() => {
+    const addr = document.getElementById('mem-addr').value;
+    sim.accessMemory(addr);
+  });
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+
+function renderState() {
+  if (!sim) return;
+  const s = sim.getState();
+  renderStats(s.stats, s.memory, s.config);
+  renderCPU(s.cpu);
+  renderReadyQueue(s.readyQueue);
+  renderMemory(s.memory, s.config);
+  renderDisks(s.disks);
+  renderProcessStates(s.processStates, s.deadlock);
+  renderLog(s.log);
+}
+
+function renderStats(stats, memory, cfg) {
+  document.getElementById('stat-procs').textContent   = stats.processes;
+  document.getElementById('stat-faults').textContent  = stats.pageFaults;
+  document.getElementById('stat-diskops').textContent = stats.diskOps;
+  const pct = cfg.totalFrames > 0 ? Math.round((memory.length / cfg.totalFrames) * 100) : 0;
+  const el  = document.getElementById('stat-mem-pct');
+  el.textContent = pct + '%';
+  el.style.color = pct >= 90 ? 'var(--red)' : pct >= 70 ? 'var(--yellow)' : 'var(--green)';
+  const ctxEl = document.getElementById('ctx-count');
+  if (ctxEl) ctxEl.textContent = stats.contextSwitches;
+}
+
+function renderProcessStates(processStates, deadlock) {
+  const grid   = document.getElementById('psm-grid');
+  const banner = document.getElementById('deadlock-banner');
+  if (!grid) return;
+  if (!processStates || processStates.length === 0) {
+    grid.innerHTML = '<span class="psm-empty">No processes yet</span>';
+    banner.classList.remove('show');
+    return;
+  }
+  grid.innerHTML = [...processStates].sort((a, b) => a.pid - b.pid).map(p => {
+    const c = getColor(p.pid);
+    const diskLabel = p.disk >= 0 ? `<span class="psm-detail">Disk ${p.disk}</span>` : '';
+    return `<div class="psm-row state-${p.state}">
+      <div class="p-badge" style="width:34px;height:34px;font-size:11px;background:${c.bg};border-color:${c.border};color:${c.text}">P${p.pid}</div>
+      <span class="psm-state ${p.state}">${p.state.toUpperCase()}</span>
+      ${diskLabel}
+    </div>`;
+  }).join('');
+  banner.classList.toggle('show', !!deadlock);
+}
+
+function renderCPU(pid) {
+  const chip  = document.getElementById('cpu-chip');
+  const label = document.getElementById('cpu-label');
+  const card  = document.getElementById('cpu-card');
+  const ring  = document.getElementById('cpu-ring');
+
+  if (pid === 0) {
+    chip.innerHTML = '—';
+    chip.style.cssText = '';
+    chip.classList.remove('running');
+    label.textContent = 'IDLE';
+    label.classList.remove('active');
+    card.classList.remove('active');
+    card.style.borderColor = '';
+    card.style.boxShadow = '';
+    if (ring) { ring.classList.remove('spinning'); ring.style.borderColor = ''; }
+  } else {
+    const c = getColor(pid);
+    chip.innerHTML = `P${pid}`;
+    chip.style.cssText = `background:${c.bg};border-color:${c.border};color:${c.text};box-shadow:0 0 28px ${c.border}55`;
+    chip.classList.add('running');
+    label.textContent = 'RUNNING';
+    label.classList.add('active');
+    card.classList.add('active');
+    card.style.borderColor = c.border;
+    card.style.boxShadow = `0 0 16px ${c.border}33`;
+    if (ring) { ring.style.borderColor = `transparent transparent ${c.border} transparent`; ring.classList.add('spinning'); }
+  }
+}
+
+function renderReadyQueue(queue) {
+  const track = document.getElementById('ready-queue-track');
+  if (queue.length === 0) {
+    track.innerHTML = '<span class="queue-empty">— empty —</span>';
+    return;
+  }
+  let html = '';
+  queue.forEach((pid, i) => {
+    html += badge(pid, i + 1);
+    if (i < queue.length - 1) html += '<span class="queue-arrow">→</span>';
+  });
+  track.innerHTML = html;
+}
+
+function renderMemory(memory, cfg) {
+  const grid  = document.getElementById('memory-grid');
+  const label = document.getElementById('mem-usage-label');
+  const fill  = document.getElementById('mem-usage-fill');
+  const used  = memory.length;
+  const total = cfg.totalFrames;
+  const pct   = total > 0 ? (used / total) * 100 : 0;
+
+  label.textContent = `${used} / ${total} frames used`;
+  label.style.color = used === total ? 'var(--red)' : used > total * 0.7 ? 'var(--yellow)' : 'var(--green)';
+  if (fill) {
+    fill.style.width = pct + '%';
+    fill.style.background = pct >= 90 ? 'var(--red)' : pct >= 70 ? 'var(--yellow)' : 'var(--green)';
+  }
+
+  if (memory.length === 0) {
+    grid.innerHTML = '<span class="mem-empty">No pages loaded</span>';
+    return;
+  }
+
+  const n = memory.length;
+  grid.innerHTML = memory.map((m, i) => {
+    const c     = getColor(m.PID);
+    const isMRU = i === n - 1;
+    const isLRU = i === 0 && n > 1;
+    const opacity = n === 1 ? 1 : 0.4 + (i / (n - 1)) * 0.6;
+    const tag = isLRU
+      ? '<span class="mem-frame-tag lru-tag">LRU</span>'
+      : isMRU ? '<span class="mem-frame-tag mru-tag">MRU</span>' : '<span class="mem-frame-tag"></span>';
+    return `<div class="mem-frame ${isLRU ? 'lru' : 'mru'}"
+      style="border-color:${c.border};background:${c.bg}22;opacity:${opacity.toFixed(2)}">
+      ${tag}
+      <div class="mem-frame-num">Frame ${m.frameNumber}</div>
+      <div class="mem-frame-info" style="color:${c.text}">P${m.PID}</div>
+      <div class="mem-frame-page">page ${m.pageNumber}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderDisks(disks) {
+  const row = document.getElementById('disks-row');
+  row.innerHTML = disks.map(d => {
+    const busy = d.current.PID !== 0;
+    const currHtml = busy
+      ? `<div class="disk-current busy">
+           <div class="disk-current-label">Currently Serving</div>
+           <div class="disk-current-info" style="color:${getColor(d.current.PID).text}">P${d.current.PID}</div>
+           <div class="disk-current-file">📄 ${d.current.fileName}</div>
+         </div>`
+      : `<div class="disk-current"><span class="disk-idle">idle</span></div>`;
+
+    const queueHtml = d.queue.length > 0
+      ? `<div class="disk-queue-label">I/O Queue</div>` +
+        d.queue.map((r, qi) =>
+          `<div class="disk-queue-item">
+             <span class="disk-pos">#${qi + 1}</span>
+             <span style="color:${getColor(r.PID).text}">P${r.PID}</span>
+             <span style="color:var(--muted)">📄 ${r.fileName}</span>
+           </div>`).join('')
+      : `<div style="font-size:10px;color:var(--muted)">queue empty</div>`;
+
+    return `<div class="vis-card disk-card">
+      <div class="disk-head">
+        <div class="vis-card-title" style="margin-bottom:0">Disk ${d.id}</div>
+        <div class="disk-spinner${busy ? ' active' : ''}"></div>
+      </div>
+      ${currHtml}
+      ${queueHtml}
+    </div>`;
+  }).join('');
+}
+
+function renderLog(entries) {
+  const el = document.getElementById('log-entries');
+  el.innerHTML = entries.map(e =>
+    `<div class="log-entry">
+       <span class="log-time">${e.time}</span>
+       <span class="log-msg ${e.type}">${e.msg}</span>
+     </div>`
+  ).join('');
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = '⚠ ' + msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// ── Keyboard shortcuts ────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (!sim) return;
+  if (e.target.tagName === 'INPUT') return;
+  switch (e.key) {
+    case 'n': case 'N': doNewProcess();    break;
+    case 't': case 'T': doTimerInterrupt();break;
+    case 'x': case 'X': doSimExit();       break;
+    case 'm': case 'M': doAccessMem();     break;
+  }
+});
+</script>
+</body>
+</html>
